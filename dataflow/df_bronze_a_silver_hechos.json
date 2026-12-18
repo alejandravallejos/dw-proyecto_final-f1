@@ -10,6 +10,13 @@
 						"type": "DatasetReference"
 					},
 					"name": "source1"
+				},
+				{
+					"dataset": {
+						"referenceName": "bronze_pit_stops_sql",
+						"type": "DatasetReference"
+					},
+					"name": "source2"
 				}
 			],
 			"sinks": [
@@ -26,6 +33,13 @@
 						"type": "DatasetReference"
 					},
 					"name": "sink2"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_pit_stops_sql",
+						"type": "DatasetReference"
+					},
+					"name": "sink3"
 				}
 			],
 			"transformations": [
@@ -43,6 +57,12 @@
 				},
 				{
 					"name": "derivedColumn2"
+				},
+				{
+					"name": "derivedColumn3"
+				},
+				{
+					"name": "select3"
 				}
 			],
 			"scriptLines": [
@@ -70,20 +90,33 @@
 				"     validateSchema: false,",
 				"     isolationLevel: 'READ_UNCOMMITTED',",
 				"     format: 'table') ~> source1",
+				"source(output(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          stop as string,",
+				"          lap as string,",
+				"          time as string,",
+				"          duration as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source2",
 				"source1 derive(resultId = trim(resultId),",
 				"          raceId = trim(raceId),",
 				"          driverId = trim(driverId),",
 				"          constructorId = trim(constructorId),",
 				"          number = trim(number),",
-				"          grid = trim(grid) ,",
+				"          grid = trim(grid),",
 				"          position = trim(position),",
 				"          positionText = trim(positionText),",
-				"          positionOrder = trim(positionOrder) ,",
+				"          positionOrder = trim(positionOrder),",
 				"          points = trim(points),",
 				"          time = iif(trim(time) == '\\\\N' || trim(time) == '', toString(null()), trim(time)),",
 				"          fastestLapTime = iif(trim(fastestLapTime) == '\\\\N' || trim(fastestLapTime) == '', toString(null()), trim(fastestLapTime)),",
 				"          statusId = trim(statusId)) ~> derivedColumn1",
-				"derivedColumn1 split(isNull(toDecimal(points)) || toDecimal(points) < 0 || isNull(toInteger(raceId)) || isNull(toInteger(driverId)) || isNull(toInteger(constructorId)) || isNull(toInteger(statusId)),",
+				"derivedColumn1 split(isNull(toDecimal(iif(trim(toString(points)) == '\\\\N' || trim(toString(points)) == '', toString(null()), trim(toString(points))))) || toDecimal(iif(trim(toString(points)) == '\\\\N' || trim(toString(points)) == '', toString(null()), trim(toString(points)))) < 0 || isNull(toInteger(raceId)) || isNull(toInteger(driverId)) || isNull(toInteger(constructorId)) || isNull(toInteger(statusId)),",
 				"     disjoint: false) ~> split1@(Cuarentena, Predeterminado)",
 				"derivedColumn2 select(mapColumn(",
 				"          resultId,",
@@ -120,6 +153,24 @@
 				"     skipDuplicateMapOutputs: true) ~> select2",
 				"split1@Cuarentena derive(quarantine_reason = iif(toDecimal(points) < 0, 'NEGATIVE_POINTS', 'INVALID_OR_NULL_KEY_OR_POINTS'),",
 				"          {_source_file} = 'results.csv') ~> derivedColumn2",
+				"source2 derive(raceId = iif(trim(toString(raceId)) == '\\\\N' || trim(toString(raceId)) == '', toString(null()), trim(toString(raceId))),",
+				"          driverId = iif(trim(toString(driverId)) == '\\\\N' || trim(toString(driverId)) == '', toString(null()), trim(toString(driverId))),",
+				"          stop = iif(trim(toString(stop)) == '\\\\N' || trim(toString(stop)) == '', toString(null()), trim(toString(stop))),",
+				"          lap = iif(trim(toString(lap)) == '\\\\N' || trim(toString(lap)) == '', toString(null()), trim(toString(lap))),",
+				"          time = iif(trim(toString(time)) == '\\\\N' || trim(toString(time)) == '', toString(null()), trim(toString(time))),",
+				"          duration = iif(trim(toString(duration)) == '\\\\N' || trim(toString(duration)) == '', toString(null()), trim(toString(duration))),",
+				"          milliseconds = iif(trim(toString(milliseconds)) == '\\\\N' || trim(toString(milliseconds)) == '', toString(null()), trim(toString(milliseconds)))) ~> derivedColumn3",
+				"derivedColumn3 select(mapColumn(",
+				"          raceId,",
+				"          driverId,",
+				"          stop,",
+				"          lap,",
+				"          time,",
+				"          duration,",
+				"          milliseconds",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select3",
 				"select1 sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     input(",
@@ -188,7 +239,35 @@
 				"          positionText,",
 				"          time,",
 				"          fastestLapTime",
-				"     )) ~> sink2"
+				"     )) ~> sink2",
+				"select3 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          stop as string,",
+				"          lap as string,",
+				"          time as string,",
+				"          duration as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          raceId,",
+				"          driverId,",
+				"          stop,",
+				"          lap,",
+				"          time,",
+				"          duration,",
+				"          milliseconds",
+				"     )) ~> sink3"
 			]
 		}
 	}
