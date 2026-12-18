@@ -208,7 +208,7 @@
 				"          circuitId = trim(circuitId),",
 				"          name = trim(name),",
 				"          date = trim(date),",
-				"          time = trim(time) ) ~> derivedColumn5",
+				"          time = toTimestamp(iif(trim(time) == '\\\\N' || trim(time) == '', toString(null()), '1970-01-01 ' + trim(time)), 'yyyy-MM-dd HH:mm:ss')) ~> derivedColumn5",
 				"derivedColumn1 select(mapColumn(",
 				"          circuitId,",
 				"          circuitRef,",
